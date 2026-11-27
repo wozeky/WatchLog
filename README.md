@@ -16,7 +16,7 @@ Galaxy Watch 7 (Wear OS) ve Android telefon için ortak kod tabanı ve aynı imz
 - Sistemin Wear OS RemoteInput arayüzü ile klavye veya sistem sesli giriş seçenekleri. Virgül, noktalı virgül ve satır sonu toplu kayıt ayırıcılarıdır.
 - Telefonun aktarım ekranında seçim gerekli, bekleyen, başarısız ve onaylanan kayıtlar.
 - İsteğe bağlı **Çevrimiçi katalog → Kataloğu etkinleştir**: WorkManager bağlantı geldiğinde bekleyen oyun adlarıyla [Wikidata Action API](https://www.wikidata.org/wiki/Help:Data_access) araması yapar. Yalnızca oyun adı gönderilir; parola, hesap adı ve oturum bilgisi gönderilmez. Sonuçlar yerel önbelleğe kaydedilir.
-- [Wikidata P5794](https://www.wikidata.org/wiki/Property:P5794) IGDB oyun kimliğini taşır; [Backloggd](https://backloggd.com/about/game-data/) da oyun verisini IGDB'den alır. Bir aday seçildiğinde resmi Backloggd oyun sayfasına bağlanır. Kullanıcı sürümü doğrular; Wikidata verisi eksik/eskiyse resmi arama yedeği kullanılabilir.
+- [Wikidata P5794](https://www.wikidata.org/wiki/Property:P5794) IGDB oyun kimliğini taşır; [Backloggd](https://backloggd.com/about/game-data/) da oyun verisini IGDB'den alır. Tek ve tam eşleşen aday otomatik olarak önerilir; birden fazla aday varsa seçim gerekir. Aday seçildiğinde resmi Backloggd oyun sayfasına bağlanır. Kullanıcı sürümü doğrular; Wikidata verisi eksik/eskiyse resmi arama yedeği kullanılabilir.
 - Canlı API kontrolü (27 Kasım 2026): Outlast aramasında Outlast, Outlast II ve Whistleblower için IGDB kimlikleri alındı. Bu, oyun arama ve bağlantı oluşturma entegrasyonudur; Backloggd hesabına otomatik yazma API'si değildir.
 - Veri tabanı, UUID ve Data Layer protokolü önceki sürümlerle korunur. Uygulama içinden kayıt silme eklenmedi; kayıtların kaybolmasını önlemeye devam eder.
 

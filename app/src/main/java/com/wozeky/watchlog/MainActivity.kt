@@ -337,8 +337,15 @@ class MainActivity : Activity() {
             }
         }
     }
+    private fun destinationFor(e: Entry, search: Boolean=false): GameDestination {
+        if(!watch && !search && e.slug.isBlank()) {
+            val match=CatalogApi.exactCandidate(e.query,Catalog.games(this,e.query))
+            if(match!=null) return GameDestination("https://backloggd.com/games/${match.slug}/",match.slug,match.title)
+        }
+        return TransferGuide.destination(e.query,e.slug,search)
+    }
     private fun openGame(e: Entry, search: Boolean=false) {
-        openBrowser(TransferGuide.destination(e.query,e.slug,search).url)
+        openBrowser(destinationFor(e,search).url)
     }
     private fun linkDialog(id: String, initial: String="", fromBatch: Boolean=false) {
         val e=store.get(id) ?: return
@@ -411,22 +418,24 @@ class MainActivity : Activity() {
             return
         }
         current=e.id
-        val destination=TransferGuide.destination(e.query,e.slug)
+        val destination=destinationFor(e)
         val known=TransferGuide.candidate(e.query)
         val online=if(e.slug.isBlank()) Catalog.games(this,e.query) else emptyList()
+        val exact=CatalogApi.exactCandidate(e.query,online)
         val wasOpened=openedFor==e.id
         screen("batch","Toplu aktarım","${batchIndex+1} / ${batchIds.size} · ${e.state.label}")
         text(e.title,23,ink,true)
         text(e.mode.label,16,accent,true)
         text(e.mode.instructions,15,ink)
         if(e.slug.isNotBlank()) text("Eşleştirilen sayfa: ${e.slug}",12,subtle)
+        else if(exact!=null) text("Katalog adayı: ${exact.title} · ${exact.description}. Sürümü kontrol et.",13,accent)
         else if(known!=null) text("Doğrulanmış aday: ${known.title} · ${known.year}. Sürümü kontrol et.",13,accent)
         else text("Resmî aramada doğru oyunu seç.",13,subtle)
         val duplicate=destination.slug?.let { slug -> store.list().any {
             it.id!=e.id && it.slug==slug && (it.state==State.DONE || it.state==State.ALREADY)
         } } == true
         if(duplicate) text("Bu bağlantı daha önce onaylanmış. Kaydını kontrol et.",14,warning,true)
-        if(online.isNotEmpty() && !wasOpened) {
+        if(online.isNotEmpty() && exact==null && !wasOpened) {
             text("${online.size} çevrimiçi katalog adayı hazır",13,accent,true)
             button("Oyun sürümünü seç",true) { matchScreen(e.id,true) }
             button("Resmî aramayı aç") { openBatch(e,true) }
@@ -447,10 +456,11 @@ class MainActivity : Activity() {
         button("Duraklat") { home() }
     }
     private fun openBatch(e: Entry, search: Boolean=false) {
-        if(!search && e.slug.isBlank() && Catalog.games(this,e.query).isNotEmpty() && openedFor!=e.id) {
+        val online=Catalog.games(this,e.query)
+        if(!search && e.slug.isBlank() && online.isNotEmpty() && CatalogApi.exactCandidate(e.query,online)==null && openedFor!=e.id) {
             matchScreen(e.id,true); return
         }
-        val destination=TransferGuide.destination(e.query,e.slug,search)
+        val destination=destinationFor(e,search)
         if(openBrowser(destination.url)) {
             openedFor=e.id; openedSlug=destination.slug.orEmpty(); persistBatch()
         }

@@ -59,6 +59,9 @@ object CatalogApi {
             "props" to "claims","format" to "json")).optJSONObject("entities") ?: return emptyList()
         return candidates(items,entities)
     }
+    // Only a single exact (or locally known alias) result may be preselected. Editions are never guessed.
+    fun exactCandidate(query: String, games: List<CatalogGame>): CatalogGame? =
+        games.singleOrNull()?.takeIf { Match.key(query)==Match.key(it.title) }
     fun candidates(items: List<JSONObject>, entities: JSONObject): List<CatalogGame> {
         return items.flatMap { item ->
             val entity=entities.optJSONObject(item.optString("id"))

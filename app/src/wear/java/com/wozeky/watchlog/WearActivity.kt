@@ -83,17 +83,16 @@ class WearActivity: ComponentActivity() {
         BackHandler(enabled=queue||current!=null) {
             if(current!=null) current=null else queue=false
         }
-        val listState=rememberScalingLazyListState()
         val screenKey=when { selected!=null->selected.id; queue->"queue-$filter"; else->"home" }
         key(screenKey) {
+            val listState=rememberScalingLazyListState()
             Scaffold(
                 modifier=Modifier.fillMaxSize().background(Color.Black),
                 timeText={ TimeText() },
                 positionIndicator={ if(queue || selected!=null) PositionIndicator(scalingLazyListState=listState) }
             ) {
-                val state=rememberScalingLazyListState()
                 ScalingLazyColumn(modifier=Modifier.fillMaxSize().background(Color.Black),
-                    state=if(queue||selected!=null) listState else state,
+                    state=listState,
                     horizontalAlignment=Alignment.CenterHorizontally,
                     contentPadding=PaddingValues(horizontal=12.dp,vertical=22.dp),
                     verticalArrangement=Arrangement.spacedBy(5.dp)) {
