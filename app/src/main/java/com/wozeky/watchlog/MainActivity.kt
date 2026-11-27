@@ -333,7 +333,7 @@ class MainActivity : Activity() {
     }
     private fun help() {
         screen("help","Nasıl çalışır?")
-        text("1. Aynı WatchLog APK'sını saat ve telefona yükle. Galaxy Wearable ile cihazların eşleşmiş olsun.",14,ink)
+        text("1. WatchLog-Wear APK'sını saate, WatchLog-Phone APK'sını telefona yükle (aynı sürüm). Galaxy Wearable ile cihazların eşleşmiş olsun.",14,ink)
         text("2. Saatte çevrimdışı oyun ekle. Bağlantı gelince kayıtlar Data Layer ile telefona ulaşır.",14,ink)
         text("3. Telefonda bekleyen oyunu aç, Backloggd’da ara ve resmi sitede kendi hesabınla giriş yap.",14,ink)
         text("4. Önce mevcut kaydı kontrol et. İzledim → Medium / Watched; oynayıp bitirdim → Played / Completed. Kaydet ve WatchLog’da onayla.",14,ink)

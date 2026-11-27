@@ -1,12 +1,12 @@
 # WatchLog 🎮
 
-Galaxy Watch 7 (Wear OS) ve Android telefon için aynı APK ile çalışan, çevrimdışı Türkçe oyun günlüğü. Sunucu, abonelik, API anahtarı yok.
+Galaxy Watch 7 (Wear OS) ve Android telefon için ortak kod tabanı ve aynı imzayla çalışan, çevrimdışı Türkçe oyun günlüğü. Sunucu, abonelik, API anahtarı yok.
 
 ## Kurulum (bilgisayar gerekmez)
 
-1. [GitHub Releases](https://github.com/wozeky/WatchLog/releases/latest) sayfasından **WatchLog.apk** dosyasını telefona indir. Alternatif olarak Actions > başarılı WatchLog APK çalıştırması > WatchLog-APK artifact ZIP.
-2. APK'yı telefonunda aç. Gerekirse yalnızca bu kurulum için dosya yöneticisine bilinmeyen uygulama yükleme izni ver. Kurulumdan sonra izni kapat.
-3. Galaxy Watch 7 ile telefonun Galaxy Wearable üzerinden eşleştirilmiş olsun. Saatte Geliştirici seçenekleri > ADB hata ayıklama > Kablosuz hata ayıklama aç. Wear Installer 2 ile saati eşleştir ve **aynı WatchLog.apk** dosyasını yükle. Kurulumdan sonra hata ayıklamayı kapat.
+1. [GitHub Releases](https://github.com/wozeky/WatchLog/releases/latest) sayfasından **WatchLog-Phone.apk** ve **WatchLog-Wear.apk** dosyalarını telefona indir. Alternatif olarak Actions > başarılı WatchLog APK çalıştırması > WatchLog-APK artifact ZIP.
+2. WatchLog-Phone.apk dosyasını telefonunda aç. Gerekirse yalnızca bu kurulum için dosya yöneticisine bilinmeyen uygulama yükleme izni ver. Kurulumdan sonra izni kapat.
+3. Galaxy Watch 7 ile telefonun Galaxy Wearable üzerinden eşleştirilmiş olsun. Saatte Geliştirici seçenekleri > ADB hata ayıklama > Kablosuz hata ayıklama aç. Wear Installer 2 ile saati eşleştir ve **WatchLog-Wear.apk** dosyasını yükle. Kurulumdan sonra hata ayıklamayı kapat.
 4. İki cihazda WatchLog'u en az bir kez aç. Telefonda bildirim iznini aç. Kayıt saatten telefona Data Layer üzerinden gelir.
 5. Backloggd hesabına yalnızca normal tarayıcıda resmi siteden giriş yap. WatchLog'un şifre, çerez veya token alanı yok.
 
@@ -41,8 +41,8 @@ Native Kotlin, Android SDK 35, minSdk 28, SQLite, WorkManager, Google Play servi
 
 ## Derleme/test
 
-GitHub Actions JDK 17 + Gradle 8.9 + Android SDK 35 ile birim testleri, lint, debug APK derlemesi ve imza doğrulaması çalıştırır. İmzalı APK ve SHA-256, başarılı çalıştırmanın artifact'ına ve sürümüne eklenir.
+GitHub Actions JDK 17 + Gradle 8.9 + Android SDK 35 ile birim testleri, lint, debug APK derlemesi ve imza doğrulaması çalıştırır. İki imzalı APK ve SHA-256, başarılı çalıştırmanın artifact'ına ve sürümüne eklenir.
 
-İki cihazda **aynı derlemenin APK'sını** kullan (Data Layer paket/imza eşleşmesini gerektirir). CI debug anahtarları farklı derlemelerde değişebilir: gelecekteki APK güncellemesi için kalıcı bir imza anahtarı düzenlenmelidir; mevcut kayıtların kaybolmaması için uygulamayı kaldırmadan önce telefonda **Yedekle / geri yükle** menüsüyle JSON yedeği al, aynı yeni APK'yı iki cihaza kur ve yedeği geri yükle. Kaynakta herhangi bir özel imza anahtarı bulunmaz.
+İki cihazda **aynı sürümdeki iki APK'yı** kullan (Data Layer paket/imza eşleşmesini gerektirir). CI debug anahtarları farklı derlemelerde değişebilir: gelecekteki APK güncellemesi için kalıcı bir imza anahtarı düzenlenmelidir; mevcut kayıtların kaybolmaması için uygulamayı kaldırmadan önce telefonda **Yedekle / geri yükle** menüsüyle JSON yedeği al, yeni sürümün iki APK'sını doğru cihazlara kur ve yedeği geri yükle. Kaynakta herhangi bir özel imza anahtarı bulunmaz.
 
 Fiziksel Galaxy Watch 7, Infinix GT 20 Pro ve Backloggd hesabıyla uçtan uca test yapılmamıştır; cihaz eşleştirme, klavye, ekran, WorkManager ve site kaydetme davranışı cihazda doğrulanmalıdır.

@@ -25,21 +25,26 @@ jobs:
         with:
           gradle-version: '8.9'
       - name: Test and assemble
-        run: gradle --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+        run: gradle --no-daemon :app:testWearDebugUnitTest :app:testPhoneDebugUnitTest :app:lintWearDebug :app:lintPhoneDebug :app:assembleWearDebug :app:assemblePhoneDebug
       - name: Verify APK
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk WatchLog.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose WatchLog.apk
-          sha256sum WatchLog.apk > WatchLog.apk.sha256
+          cp app/build/outputs/apk/wear/debug/app-wear-debug.apk WatchLog-Wear.apk
+          cp app/build/outputs/apk/phone/debug/app-phone-debug.apk WatchLog-Phone.apk
+          signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          "$signer" verify --verbose --print-certs WatchLog-Wear.apk | tee wear-signature.txt
+          "$signer" verify --verbose --print-certs WatchLog-Phone.apk | tee phone-signature.txt
+          test "$(grep 'certificate SHA-256 digest:' wear-signature.txt)" = "$(grep 'certificate SHA-256 digest:' phone-signature.txt)"
+          sha256sum WatchLog-Wear.apk WatchLog-Phone.apk > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
           name: WatchLog-APK
           path: |
-            WatchLog.apk
-            WatchLog.apk.sha256
+            WatchLog-Wear.apk
+            WatchLog-Phone.apk
+            SHA256SUMS.txt
       - name: Publish versioned release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="v1.0.0-build.${GITHUB_RUN_NUMBER}"
-          gh release create "$tag" WatchLog.apk WatchLog.apk.sha256 --target "$GITHUB_SHA" --title "WatchLog 1.0.0 (build ${GITHUB_RUN_NUMBER})" --notes "Aynı APK'yı hem telefon hem saate kurun. Bu kişisel debug paketidir. Backloggd kayıtları kullanıcı tarafından resmi sitede tamamlanır."
+          gh release create "$tag" WatchLog-Wear.apk WatchLog-Phone.apk SHA256SUMS.txt --target "$GITHUB_SHA" --title "WatchLog 1.0.0 (build ${GITHUB_RUN_NUMBER})" --notes "Aynı sürümden Wear APK'sını saate, Phone APK'sını telefona kurun. Bu kişisel debug paketidir. Backloggd kayıtları kullanıcı tarafından resmi sitede tamamlanır."
