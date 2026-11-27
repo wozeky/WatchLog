@@ -9,8 +9,8 @@ android {
         applicationId = "com.wozeky.watchlog"
         minSdk = 28
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
     }
     flavorDimensions += "device"
     productFlavors {
@@ -25,6 +25,7 @@ android {
 }
 dependencies {
     implementation("androidx.work:work-runtime-ktx:2.10.0")
+    implementation("androidx.browser:browser:1.8.0")
     implementation("com.google.android.gms:play-services-wearable:19.0.0")
     testImplementation("junit:junit:4.13.2")
 }

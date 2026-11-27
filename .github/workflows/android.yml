@@ -46,5 +46,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag="v1.0.0-build.${GITHUB_RUN_NUMBER}"
-          gh release create "$tag" WatchLog-Wear.apk WatchLog-Phone.apk SHA256SUMS.txt --target "$GITHUB_SHA" --title "WatchLog 1.0.0 (build ${GITHUB_RUN_NUMBER})" --notes "Aynı sürümden Wear APK'sını saate, Phone APK'sını telefona kurun. Bu kişisel debug paketidir. Backloggd kayıtları kullanıcı tarafından resmi sitede tamamlanır."
+          tag="v1.1.0-build.${GITHUB_RUN_NUMBER}"
+          gh release create "$tag" WatchLog-Wear.apk WatchLog-Phone.apk SHA256SUMS.txt --target "$GITHUB_SHA" --title "WatchLog 1.1.0 (build ${GITHUB_RUN_NUMBER})" --notes "Aynı sürümden Wear APK'sını saate, Phone APK'sını telefona kurun. Bu kişisel debug paketidir. Toplu aktarım rehberi ve doğrulanmış oyun bağlantıları eklendi. Backloggd kayıtları kullanıcı tarafından resmi sitede tamamlanır. 1.0'dan geçiyorsanız önce yedek alın."

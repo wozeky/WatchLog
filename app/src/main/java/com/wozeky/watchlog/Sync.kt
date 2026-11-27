@@ -89,10 +89,10 @@ class ReminderWorker(context: Context, params: WorkerParameters) : Worker(contex
             return Result.success()
         val channel = "watchlog_pending"
         nm.createNotificationChannel(NotificationChannel(channel,"Aktarım hatırlatma",NotificationManager.IMPORTANCE_DEFAULT))
-        val pi = PendingIntent.getActivity(c,42,Intent(c,MainActivity::class.java),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val pi = PendingIntent.getActivity(c,42,Intent(c,MainActivity::class.java).putExtra("transfer_batch",true),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val notification = Notification.Builder(c,channel).setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle("WatchLog • $pending oyun hazır")
-            .setContentText("Backloggd’a eklemek için aç.").setContentIntent(pi).setAutoCancel(true).setOnlyAlertOnce(true).build()
+            .setContentText("Toplu Backloggd aktarımını aç.").setContentIntent(pi).setAutoCancel(true).setOnlyAlertOnce(true).build()
         nm.notify(42,notification)
         return Result.success()
     }

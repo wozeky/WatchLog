@@ -16,6 +16,7 @@ import android.view.Gravity
 import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
 import android.widget.*
+import androidx.browser.customtabs.CustomTabsIntent
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -35,10 +36,17 @@ class MainActivity : Activity() {
     private var filter = "all"
     private var selectedMode = Mode.WATCHED
     private var addText = ""
+    private val batchPrefs by lazy { getSharedPreferences("transfer_batch",MODE_PRIVATE) }
+    private var batchIds = emptyList<String>()
+    private var batchIndex = 0
+    private var openedFor = ""
+    private var openedSlug = ""
+    private var matchingBatch = false
     private val refresh = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if(page == "home") home() else if(page == "list") showList(filter)
             else if(page == "detail") current?.let { detail(it) }
+            else if(page == "batch") showBatch()
         }
     }
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -50,16 +58,28 @@ class MainActivity : Activity() {
         Sync.init(this)
         addText = savedInstanceState?.getString("draft") ?: ""
         selectedMode = savedInstanceState?.getString("mode")?.let { runCatching { Mode.valueOf(it) }.getOrNull() } ?: Mode.WATCHED
-        if(savedInstanceState?.getString("page") == "add") addScreen() else home()
+        restoreBatch()
+        when {
+            !watch && (intent.getBooleanExtra("transfer_batch",false) || savedInstanceState?.getString("page")=="batch") -> {
+                intent.removeExtra("transfer_batch"); startBatch()
+            }
+            savedInstanceState?.getString("page") == "add" -> addScreen()
+            else -> home()
+        }
         processShare(intent)
     }
-    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); processShare(intent) }
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent); setIntent(intent)
+        if(!watch && intent.getBooleanExtra("transfer_batch",false)) { intent.removeExtra("transfer_batch"); startBatch() }
+        processShare(intent)
+    }
     override fun onResume() {
         super.onResume()
         if(::store.isInitialized) {
             if(page == "home") home()
             if(page == "list") showList(filter)
             if(page == "detail") current?.let { detail(it) }
+            if(page == "batch") showBatch()
         }
     }
     override fun onSaveInstanceState(outState: Bundle) {
@@ -69,7 +89,12 @@ class MainActivity : Activity() {
     override fun onDestroy() { unregisterReceiver(refresh); super.onDestroy() }
     @Deprecated("Activity navigation")
     override fun onBackPressed() {
-        when(page) { "detail" -> showList(filter); "home" -> super.onBackPressed(); else -> home() }
+        when(page) {
+            "detail" -> showList(filter)
+            "match" -> if(matchingBatch) showBatch() else current?.let { detail(it) } ?: home()
+            "home" -> super.onBackPressed()
+            else -> home()
+        }
     }
     private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
     private fun shape(color: Int, radius: Int=20) = GradientDrawable().apply {
@@ -119,7 +144,11 @@ class MainActivity : Activity() {
         val failed = items.count { it.state == State.FAILED }
         val done = items.count { it.state == State.DONE || it.state == State.ALREADY }
         screen("home","WatchLog",if(watch) "OYUN GÜNLÜĞÜ" else "Saatinle senkronize oyun günlüğü")
-        button("+ Oyun ekle",true) { selectedMode=Mode.WATCHED; addScreen() }
+        if(!watch && waiting+failed>0) {
+            val label=if(batchIds.isNotEmpty() && batchIndex<batchIds.size) "Toplu aktarımı sürdür" else "Toplu Backloggd aktarımı"
+            button("$label  •  ${waiting+failed}",true) { startBatch() }
+        }
+        button("+ Oyun ekle",watch || waiting+failed==0) { selectedMode=Mode.WATCHED; addScreen() }
         button("Bekleyen  •  $waiting") { showList("pending") }
         button("Aktarılan  •  $done") { showList("done") }
         if(failed > 0) button("Başarısız  •  $failed") { showList("failed") }
@@ -182,6 +211,7 @@ class MainActivity : Activity() {
         }
         screen("list",when(f) {"pending"->"Bekleyen";"done"->"Aktarılan";"failed"->"Başarısız";else->"Tüm oyunlar"},"${entries.size} oyun")
         if(entries.isEmpty()) text("Henüz kayıt yok",14,subtle)
+        if(!watch && (f=="pending" || f=="failed") && entries.isNotEmpty()) button("Toplu aktarımı başlat",true) { startBatch() }
         for(e in entries) {
             button("${e.title}\n${e.mode.label} · ${e.state.label}") { detail(e.id) }
         }
@@ -190,9 +220,17 @@ class MainActivity : Activity() {
         }
         button("Geri") { home() }
     }
-    private fun change(id: String, query: String?=null, slug: String?=null, state: State?=null, mode: Mode?=null) {
-        if(store.change(id,query,slug,state,mode)) { Sync.kick(this); detail(id) }
-        else toast("Bu oyun başka kayıtta var veya bağlantı geçersiz.")
+    private fun change(id: String, query: String?=null, slug: String?=null, state: State?=null, mode: Mode?=null, fromBatch: Boolean=false) {
+        if(store.change(id,query,slug,state,mode)) {
+            Sync.kick(this)
+            if (fromBatch) {
+                // Linking a page already opened in the browser keeps the current confirmation.
+                // Changing the title invalidates the previously opened candidate.
+                if(query!=null || openedFor!=id) { openedFor=""; openedSlug="" }
+                else if(!slug.isNullOrBlank()) openedSlug=slug
+                persistBatch(); showBatch()
+            } else detail(id)
+        } else toast("Bu oyun başka kayıtta var veya bağlantı geçersiz.")
     }
     private fun detail(id: String) {
         val e=store.get(id) ?: run { showList(filter); return }
@@ -210,7 +248,10 @@ class MainActivity : Activity() {
             }
         } else {
             if(e.state==State.FAILED) button("Tekrar dene",true) { change(id,state=State.PENDING) }
-            button(if(e.slug.isBlank()) "Backloggd’da ara" else "Backloggd’da aç",!watch) { openGame(e) }
+            val suggested=TransferGuide.candidate(e.query)
+            if(e.slug.isBlank() && suggested!=null) text("Aday: ${suggested.title} · ${suggested.year}",12,accent)
+            button(if(e.slug.isBlank() && suggested==null) "Backloggd’da ara" else "Backloggd’da aç",!watch) { openGame(e) }
+            if(e.slug.isNotBlank() || suggested!=null) button("Başka sürüm ara") { openGame(e,true) }
             if(watch) text("Telefon uygulamasında tamamlayabilirsin.",12,subtle)
             button("Eşleşmeyi seç / düzelt") { matchScreen(id) }
             if(!watch) button("Oyun bağlantısını ekle") { linkDialog(id) }
@@ -234,26 +275,44 @@ class MainActivity : Activity() {
             .setMessage("Sadece gerçek Backloggd kaydını kontrol ettikten sonra onayla. WatchLog siteye otomatik yazmaz.")
             .setNegativeButton("Vazgeç",null).setPositiveButton("Onayla") { _,_ -> change(id,state=state) }.show()
     }
-    private fun matchScreen(id: String) {
+    private fun matchScreen(id: String, fromBatch: Boolean=false) {
         val e=store.get(id) ?: return
+        matchingBatch=fromBatch; current=id
         screen("match","Eşleşme","Yerel öneriler · doğrula")
         val candidates=Match.suggestions(e.query,store.list().filter { it.slug.isNotBlank() }.map { it.query })
         if(candidates.isEmpty()) text("Yerel öneri yok. Tam oyun adını yazıp Backloggd’da ara.",12,subtle)
-        for(t in candidates) button(t) { change(id,query=t,slug="") }
+        for(t in candidates) {
+            val known=TransferGuide.candidate(t)
+            button(if(known!=null) "$t · ${known.year}" else t) { change(id,query=t,slug="",fromBatch=fromBatch) }
+        }
         val custom=edit("Oyun adı",e.query)
         button("Bu adı kullan",true) {
             val q=custom.text.toString().trim()
-            if(q.isNotEmpty()) change(id,query=q,slug="")
+            if(q.isNotEmpty()) change(id,query=q,slug="",fromBatch=fromBatch)
         }
-        button("Geri") { detail(id) }
+        button("Geri") { if(fromBatch) showBatch() else detail(id) }
     }
-    private fun openGame(e: Entry) {
-        val url=if(e.slug.isNotBlank()) "https://backloggd.com/games/${e.slug}/"
-            else "https://backloggd.com/search/games/${Uri.encode(e.query)}"
-        try { startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url))) }
-        catch(_: ActivityNotFoundException) { toast("Tarayıcı bulunamadı. Telefonundaki WatchLog'u aç.") }
+    // Native browser UI: the browser, not WatchLog, owns all login and website session data.
+    private fun openBrowser(url: String): Boolean {
+        val uri=Uri.parse(url)
+        try {
+            if(!watch) CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(this,uri)
+            else startActivity(Intent(Intent.ACTION_VIEW,uri))
+            return true
+        } catch(_: ActivityNotFoundException) {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW,uri))
+                return true
+            } catch(_: ActivityNotFoundException) {
+                toast("Tarayıcı bulunamadı. Telefonundaki WatchLog'u aç.")
+                return false
+            }
+        }
     }
-    private fun linkDialog(id: String, initial: String="") {
+    private fun openGame(e: Entry, search: Boolean=false) {
+        openBrowser(TransferGuide.destination(e.query,e.slug,search).url)
+    }
+    private fun linkDialog(id: String, initial: String="", fromBatch: Boolean=false) {
         val e=store.get(id) ?: return
         val layout=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(18),0,dp(18),0) }
         val input=EditText(this).apply { hint="https://backloggd.com/games/…"; setText(initial); inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI }
@@ -261,20 +320,129 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this).setTitle("Oyun sayfasını eşleştir").setMessage("${e.title} için doğruladığın Backloggd oyun bağlantısını yapıştır.")
             .setView(layout).setNegativeButton("Vazgeç",null).setPositiveButton("Eşleştir") { _,_ ->
                 val slug=Match.slug(input.text.toString())
-                if(slug==null) toast("Geçerli Backloggd oyun bağlantısı değil.") else change(id,slug=slug)
+                if(slug==null) toast("Geçerli Backloggd oyun bağlantısı değil.") else change(id,slug=slug,fromBatch=fromBatch)
             }.show()
     }
     private fun processShare(intent: Intent?) {
         if(intent?.action!=Intent.ACTION_SEND) return
-        val url=intent.getStringExtra(Intent.EXTRA_TEXT)?.trim() ?: return
+        val shared=intent.getStringExtra(Intent.EXTRA_TEXT)?.trim() ?: return
         intent.action=null
-        val slug=Match.slug(url)
-        if(slug==null) { toast("Yalnızca Backloggd oyun bağlantısı desteklenir."); return }
+        // The Android share text can contain a title plus URL. Accept only an exact official game URL.
+        val url=shared.split(Regex("\\s+")).firstOrNull { Match.slug(it)!=null }
+        if(url==null) { toast("Yalnızca Backloggd oyun bağlantısı desteklenir."); return }
         val choices=store.list().filter { it.state==State.PENDING || it.state==State.FAILED }
         if(choices.isEmpty()) { toast("Önce WatchLog'a oyun ekle."); return }
+        val batchEntry=if(!watch) batchEntry() else null
+        if(batchEntry!=null && (page=="batch" || openedFor==batchEntry.id)) {
+            linkDialog(batchEntry.id,url,true)
+            return
+        }
         AlertDialog.Builder(this).setTitle("Hangi oyunla eşleşsin?")
             .setItems(choices.map { it.title }.toTypedArray()) { _,i -> linkDialog(choices[i].id,url) }
             .setNegativeButton("Vazgeç",null).show()
+    }
+
+    private fun restoreBatch() {
+        batchIds=batchPrefs.getString("ids","").orEmpty().split(',').filter { it.isNotEmpty() }
+        batchIndex=batchPrefs.getInt("index",0).coerceIn(0,batchIds.size)
+        openedFor=batchPrefs.getString("opened_for","").orEmpty()
+        openedSlug=batchPrefs.getString("opened_slug","").orEmpty()
+    }
+    private fun persistBatch() {
+        batchPrefs.edit().putString("ids",batchIds.joinToString(",")).putInt("index",batchIndex)
+            .putString("opened_for",openedFor).putString("opened_slug",openedSlug).apply()
+    }
+    private fun isPending(e: Entry) = e.state==State.PENDING || e.state==State.FAILED
+    private fun batchEntry(): Entry? {
+        val active=store.list().filter(::isPending).associateBy { it.id }
+        val next=TransferGuide.nextIndex(batchIds,batchIndex,active.keys)
+        if(next!=batchIndex) {
+            batchIndex=next; openedFor=""; openedSlug=""; persistBatch()
+        }
+        return batchIds.getOrNull(batchIndex)?.let { active[it] }
+    }
+    private fun startBatch(fresh: Boolean=false) {
+        if(watch) { home(); return }
+        if(fresh || batchIds.isEmpty() || batchIndex>=batchIds.size) {
+            batchIds=store.list().filter(::isPending).asReversed().map { it.id }
+            batchIndex=0; openedFor=""; openedSlug=""; persistBatch()
+        }
+        showBatch()
+    }
+    private fun showBatch() {
+        val e=batchEntry()
+        if(e==null) {
+            val records=batchIds.mapNotNull { store.get(it) }
+            val finished=records.count { it.state==State.DONE || it.state==State.ALREADY }
+            val remaining=store.list().count(::isPending)
+            batchIds=emptyList(); batchIndex=0; openedFor=""; openedSlug=""; persistBatch()
+            screen("batch_done","Aktarım turu bitti","$finished oyun bu turda onaylandı")
+            text("$remaining oyun hâlâ bekliyor veya tekrar denenebilir.",16,subtle)
+            if(remaining>0) button("Bekleyenleri tekrar aç",true) { startBatch(true) }
+            button("Ana ekran") { home() }
+            return
+        }
+        current=e.id
+        val destination=TransferGuide.destination(e.query,e.slug)
+        val known=TransferGuide.candidate(e.query)
+        val wasOpened=openedFor==e.id
+        screen("batch","Toplu aktarım","${batchIndex+1} / ${batchIds.size} · ${e.state.label}")
+        text(e.title,23,ink,true)
+        text(e.mode.label,16,accent,true)
+        text(e.mode.instructions,15,ink)
+        if(e.slug.isNotBlank()) text("Eşleştirilen sayfa: ${e.slug}",12,subtle)
+        else if(known!=null) text("Doğrulanmış aday: ${known.title} · ${known.year}. Sürümü kontrol et.",13,accent)
+        else text("Resmî aramada doğru oyunu seç.",13,subtle)
+        val duplicate=destination.slug?.let { slug -> store.list().any {
+            it.id!=e.id && it.slug==slug && (it.state==State.DONE || it.state==State.ALREADY)
+        } } == true
+        if(duplicate) text("Bu bağlantı daha önce onaylanmış. Kaydını kontrol et.",14,warning,true)
+        button(if(wasOpened) "Sayfayı tekrar aç" else if(destination.slug!=null) "Oyun sayfasını aç" else "Backloggd’da ara",!wasOpened) { openBatch(e) }
+        if(destination.slug!=null) button("Başka sürüm / arama") { openBatch(e,true) }
+        button("Eşleşmeyi düzelt") { matchScreen(e.id,true) }
+        button("Oyun bağlantısı ekle") { linkDialog(e.id,fromBatch=true) }
+        if(wasOpened) {
+            text("Sitede kaydı gerçekten kontrol et. Tarih ve süre bilinmiyorsa boş bırak.",13,subtle)
+            if(openedSlug.isNotBlank()) text("Son açılan aday: $openedSlug. Farklı bir oyun seçtiysen bağlantısını ekle.",12,subtle)
+            button("Kaydettim ve sıradaki →",true) { finishBatch(e,State.DONE) }
+            button("Zaten kayıtlı ve sıradaki →") { finishBatch(e,State.ALREADY) }
+        }
+        button("Başarısız / sonra tekrar dene") { finishBatch(e,State.FAILED) }
+        button("Şimdilik atla") { advanceBatch(false) }
+        button("Duraklat") { home() }
+    }
+    private fun openBatch(e: Entry, search: Boolean=false) {
+        val destination=TransferGuide.destination(e.query,e.slug,search)
+        if(openBrowser(destination.url)) {
+            openedFor=e.id; openedSlug=destination.slug.orEmpty(); persistBatch()
+        }
+    }
+    private fun finishBatch(e: Entry, state: State) {
+        val fresh=store.get(e.id) ?: run { showBatch(); return }
+        if(!isPending(fresh)) { showBatch(); return }
+        if(state!=State.FAILED && openedFor!=fresh.id) { toast("Önce oyunun sayfasını aç ve kaydını kontrol et."); return }
+        if(state==State.FAILED) {
+            if(store.change(fresh.id,state=state)) { Sync.kick(this); advanceBatch(false) }
+            return
+        }
+        val slug=openedSlug.takeIf { it.isNotBlank() }
+        val duplicate=slug?.let { s -> store.list().firstOrNull { it.id!=fresh.id && it.slug==s } }
+        if(state==State.DONE && duplicate!=null && !isPending(duplicate)) {
+            toast("Bu oyun zaten onaylanmış. Zaten kayıtlı seçeneğini kullan."); return
+        }
+        // No network mutation: the action records only the user's explicit confirmation.
+        // If search was used without attaching a URL, do not retain an old edition as a false match.
+        val newSlug=when { duplicate!=null -> null; slug!=null -> slug; else -> "" }
+        if(!store.change(fresh.id,slug=newSlug,state=state)) { toast("Kayıt değiştirilemedi; yeniden kontrol et."); return }
+        Sync.kick(this)
+        advanceBatch(true)
+    }
+    private fun advanceBatch(openNext: Boolean) {
+        batchIndex=(batchIndex+1).coerceAtMost(batchIds.size)
+        openedFor=""; openedSlug=""; persistBatch()
+        showBatch()
+        // "Kaydettim ve sıradaki" is an explicit request to open the next official page.
+        if(openNext && page=="batch") batchEntry()?.let { openBatch(it) }
     }
     private fun backupScreen() {
         screen("backup","Yedekleme","Kayıtlarını kaybetme")
@@ -335,8 +503,8 @@ class MainActivity : Activity() {
         screen("help","Nasıl çalışır?")
         text("1. WatchLog-Wear APK'sını saate, WatchLog-Phone APK'sını telefona yükle (aynı sürüm). Galaxy Wearable ile cihazların eşleşmiş olsun.",14,ink)
         text("2. Saatte çevrimdışı oyun ekle. Bağlantı gelince kayıtlar Data Layer ile telefona ulaşır.",14,ink)
-        text("3. Telefonda bekleyen oyunu aç, Backloggd’da ara ve resmi sitede kendi hesabınla giriş yap.",14,ink)
-        text("4. Önce mevcut kaydı kontrol et. İzledim → Medium / Watched; oynayıp bitirdim → Played / Completed. Kaydet ve WatchLog’da onayla.",14,ink)
+        text("3. Telefonda Toplu Backloggd aktarımı'na dokun. İlk oyun sayfasını aç ve resmi sitede kendi hesabınla giriş yap.",14,ink)
+        text("4. Önce mevcut kaydı kontrol et. İzledim → Medium / Watched; oynayıp bitirdim → Played / Completed. Sitede kaydet. WatchLog'a dönüp Kaydettim ve sıradaki'ne bas; diğer oyun otomatik açılır.",14,ink)
         text("WatchLog şifre veya çerez saklamaz. Backloggd’a kendiliğinden yazmaz. Oyunlar cihazında saklanır.",13,subtle)
         if(!watch) button("Backloggd’u aç",true) {
             try { startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://backloggd.com/"))) }

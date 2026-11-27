@@ -10,6 +10,17 @@ Galaxy Watch 7 (Wear OS) ve Android telefon için ortak kod tabanı ve aynı imz
 4. İki cihazda WatchLog'u en az bir kez aç. Telefonda bildirim iznini aç. Kayıt saatten telefona Data Layer üzerinden gelir.
 5. Backloggd hesabına yalnızca normal tarayıcıda resmi siteden giriş yap. WatchLog'un şifre, çerez veya token alanı yok.
 
+## v1.1.0 — Toplu aktarım
+
+Telefon ana ekranında **Toplu Backloggd aktarımı** ile bekleyen ve başarısız oyunları tek bir oturumda sırayla işleyebilirsin. Bildirim de bu ekrana götürür. Oturum duraklatılabilir ve uygulama yeniden açıldığında sürdürülebilir.
+
+1. İlk oyun sayfasını aç. 21 bilinen oyun için Backloggd'un kendi aramasında doğruladığımız doğrudan bağlantı önerilir; diğer oyunlarda resmi arama açılır. Önerilen sürümün doğru olduğunu kontrol et; gerekirse **Başka sürüm / arama** veya **Eşleşmeyi düzelt** seç.
+2. Tarayıcıya ait Custom Tab içinde oturum açabilir, hesabındaki kaydı kontrol edebilir ve kendi kaydını oluşturabilirsin. WatchLog, tarayıcı çerezleri/parolalarına erişmez.
+3. WatchLog'a dön ve **Kaydettim ve sıradaki** (veya **Zaten kayıtlı ve sıradaki**) düğmesine bas. Sıradaki resmi oyun sayfası otomatik açılır. Sitede kaydetme ve onay kullanıcıya aittir.
+4. Belirsiz oyunlar atlanabilir veya hata olarak işaretlenip daha sonra denenebilir. Oturum sonucunda kalan sayı gösterilir. Arama sonucundan alternatif sürüm seçildiğinde sayfanın bağlantısını WatchLog'a paylaşmak eşleşmeyi doğrular.
+
+**Önemli:** 1.0.0'dan geçiyorsan önce iki cihazın eşitlenmesini bekle ve telefon uygulamasından JSON yedeği al. İlk sürümün CI debug imzası kalıcı olmadığı için Android yeni paketi güncelleme olarak kabul etmeyebilir. Yalnızca yedeğin kaydedildiğinden emin olduktan sonra eski uygulamaları kaldırıp aynı 1.1.0 derlemesinin iki APK'sını kur ve yedeği içeri aktar.
+
 ## Günlük kullanım
 
 Saatte **+ Oyun ekle** > isimleri yeni satır veya noktalı virgülle ayır > İzledim (varsayılan) ya da Oynayıp bitirdim > Kaydet.
@@ -28,6 +39,9 @@ Yerel tekrarlar normalize edilmiş adlar ve bilinen kısaltmalarla engellenir. O
 ## Entegrasyon kararı (27 Kasım 2026)
 
 - [Backloggd kullanım şartları](https://backloggd.com/about/terms-of-service/): siteye sunduğu arayüzden erişim şartı.
+- [Resmî yol haritası](https://backloggd.com/roadmap/): Steam ve CSV içe aktarma henüz geliştirme listesinde.
+- [Resmî mobil uygulamalar](https://backloggd.com/mobile/): Android kapalı beta aşamasında, açık beta 2027 ilkbaharı için planlanmış. Yayımlanmış üçüncü taraf yazma API'si doğrulanamadı.
+- Doğrulanmış oyun bağlantılarının kaynağı: Backloggd'un 27 Kasım 2026 tarihinde erişilen herkese açık arama sayfaları ([Outlast](https://backloggd.com/search/games/outlast/), [FNAF](https://backloggd.com/search/games/Five%20Nights%20at%20Freddy%27s/), [GTA](https://backloggd.com/search/games/Grand%20Theft%20Auto/), [Red Dead](https://backloggd.com/search/games/Red%20Dead%20Redemption/), [The Last of Us](https://backloggd.com/search/games/The%20Last%20of%20Us/), [MiSide](https://backloggd.com/search/games/MiSide/), [Katana Zero](https://backloggd.com/search/games/Katana%20Zero/)).
 - [DenisionSoft/backloggd-mcp](https://github.com/DenisionSoft/backloggd-mcp): gayriresmî, oturum bilgileri/parola ve belgelenmemiş uç noktalar kullanıyor.
 - [DanteCampos/Backloggd-Import](https://github.com/DanteCampos/Backloggd-Import): Python/Jupyter tabanlı, oturum/CSRF bilgisi gerektiren bir kişisel aktarım betiği.
 - [Backloggd 1.10.0](https://backloggd.com/changelog/1_10_0): Watched seçeneğinin Medium alanında bulunduğunu anlatır.
@@ -37,7 +51,7 @@ Yerel tekrarlar normalize edilmiş adlar ve bilinen kısaltmalarla engellenir. O
 
 ## Teknik yapı
 
-Native Kotlin, Android SDK 35, minSdk 28, SQLite, WorkManager, Google Play services Wearable Data Layer. Tek uygulama otomatik olarak saat/telefon düzenini seçer. Eşleşme seçenekleri cihazda hesaplanır. Her kaydın kalıcı kimliği, sürümü ve aktarım durumu vardır. Data Layer kalıcı DataItem'ları kullanır; cihaz değişiklikleri sürüm sırasına göre birleştirilir.
+Native Kotlin, Android SDK 35, minSdk 28, SQLite, Custom Tabs, WorkManager, Google Play services Wearable Data Layer. Tek uygulama otomatik olarak saat/telefon düzenini seçer. Eşleşme seçenekleri cihazda hesaplanır. Her kaydın kalıcı kimliği, sürümü ve aktarım durumu vardır. Data Layer kalıcı DataItem'ları kullanır; cihaz değişiklikleri sürüm sırasına göre birleştirilir.
 
 ## Derleme/test
 
@@ -45,4 +59,4 @@ GitHub Actions JDK 17 + Gradle 8.9 + Android SDK 35 ile birim testleri, lint, de
 
 İki cihazda **aynı sürümdeki iki APK'yı** kullan (Data Layer paket/imza eşleşmesini gerektirir). CI debug anahtarları farklı derlemelerde değişebilir: gelecekteki APK güncellemesi için kalıcı bir imza anahtarı düzenlenmelidir; mevcut kayıtların kaybolmaması için uygulamayı kaldırmadan önce telefonda **Yedekle / geri yükle** menüsüyle JSON yedeği al, yeni sürümün iki APK'sını doğru cihazlara kur ve yedeği geri yükle. Kaynakta herhangi bir özel imza anahtarı bulunmaz.
 
-Fiziksel Galaxy Watch 7, Infinix GT 20 Pro ve Backloggd hesabıyla uçtan uca test yapılmamıştır; cihaz eşleştirme, klavye, ekran, WorkManager ve site kaydetme davranışı cihazda doğrulanmalıdır.
+Fiziksel Galaxy Watch 7, Infinix GT 20 Pro ve Backloggd hesabıyla uçtan uca test yapılmamıştır; toplu aktarımda tarayıcı açma/geri dönüş ve gerçek kayıt onayı da cihazda doğrulanmalıdır; cihaz eşleştirme, klavye, ekran, WorkManager ve site kaydetme davranışı cihazda doğrulanmalıdır.
