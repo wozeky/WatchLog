@@ -61,7 +61,7 @@ object Match {
     }
     fun key(s: String): String = normalize(exactTitle(s) ?: s)
     fun id(s: String): String = UUID.nameUUIDFromBytes(key(s).toByteArray(Charsets.UTF_8)).toString()
-    fun split(s: String): List<String> = s.split(Regex("[;\\r\\n]+")).map { it.trim() }.filter { it.isNotBlank() }
+    fun split(s: String): List<String> = s.split(Regex("[;,\\r\\n]+")).map { it.trim() }.filter { it.isNotBlank() }
         .distinctBy(::key)
     private fun distance(a: String, b: String): Int {
         var prev = IntArray(b.length + 1) { it }

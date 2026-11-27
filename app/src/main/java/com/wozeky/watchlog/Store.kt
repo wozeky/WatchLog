@@ -59,7 +59,7 @@ class Store private constructor(context: Context) : SQLiteOpenHelper(context, "w
     }
     @Synchronized fun get(id: String): Entry? = readableDatabase.query("entries",cols,"id=?",arrayOf(id),null,null,null).use { if(it.moveToFirst()) it.entry() else null }
     @Synchronized fun addBatch(raw: String, mode: Mode): AddResult {
-        val titles = raw.split(Regex("[;\\r\\n]+")).map { it.trim() }.filter { it.isNotBlank() }
+        val titles = raw.split(Regex("[;,\\r\\n]+")).map { it.trim() }.filter { it.isNotBlank() }
         var added = 0; var duplicate = 0; var invalid = 0
         val db = writableDatabase
         db.beginTransaction()

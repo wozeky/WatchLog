@@ -10,6 +10,18 @@ Galaxy Watch 7 (Wear OS) ve Android telefon için ortak kod tabanı ve aynı imz
 4. İki cihazda WatchLog'u en az bir kez aç. Telefonda bildirim iznini aç. Kayıt saatten telefona Data Layer üzerinden gelir.
 5. Backloggd hesabına yalnızca normal tarayıcıda resmi siteden giriş yap. WatchLog'un şifre, çerez veya token alanı yok.
 
+## v1.2.0 — Yeni Wear OS tasarımı ve çevrimiçi katalog
+
+- Wear OS için ayrı Jetpack Compose launcher, AMOLED siyah arayüz, büyük mavi eylem düğmeleri, durum renkleri ve kaydırılabilir kuyruk.
+- Sistemin Wear OS RemoteInput arayüzü ile klavye veya sistem sesli giriş seçenekleri. Virgül, noktalı virgül ve satır sonu toplu kayıt ayırıcılarıdır.
+- Telefonun aktarım ekranında seçim gerekli, bekleyen, başarısız ve onaylanan kayıtlar.
+- İsteğe bağlı **Çevrimiçi katalog → Kataloğu etkinleştir**: WorkManager bağlantı geldiğinde bekleyen oyun adlarıyla [Wikidata Action API](https://www.wikidata.org/wiki/Help:Data_access) araması yapar. Yalnızca oyun adı gönderilir; parola, hesap adı ve oturum bilgisi gönderilmez. Sonuçlar yerel önbelleğe kaydedilir.
+- [Wikidata P5794](https://www.wikidata.org/wiki/Property:P5794) IGDB oyun kimliğini taşır; [Backloggd](https://backloggd.com/about/game-data/) da oyun verisini IGDB'den alır. Bir aday seçildiğinde resmi Backloggd oyun sayfasına bağlanır. Kullanıcı sürümü doğrular; Wikidata verisi eksik/eskiyse resmi arama yedeği kullanılabilir.
+- Canlı API kontrolü (27 Kasım 2026): Outlast aramasında Outlast, Outlast II ve Whistleblower için IGDB kimlikleri alındı. Bu, oyun arama ve bağlantı oluşturma entegrasyonudur; Backloggd hesabına otomatik yazma API'si değildir.
+- Veri tabanı, UUID ve Data Layer protokolü önceki sürümlerle korunur. Uygulama içinden kayıt silme eklenmedi; kayıtların kaybolmasını önlemeye devam eder.
+
+**Güncelleme:** Önceki sürümlerden geçerken telefon uygulamasında JSON yedeği al ve eşitlemeyi kontrol et; farklı CI imzası nedeniyle gerekirse iki cihazdan eski uygulamayı kaldırıp bu derlemenin iki APK'sını yükle, ardından yedeği geri yükle.
+
 ## v1.1.0 — Toplu aktarım
 
 Telefon ana ekranında **Toplu Backloggd aktarımı** ile bekleyen ve başarısız oyunları tek bir oturumda sırayla işleyebilirsin. Bildirim de bu ekrana götürür. Oturum duraklatılabilir ve uygulama yeniden açıldığında sürdürülebilir.
@@ -23,7 +35,7 @@ Telefon ana ekranında **Toplu Backloggd aktarımı** ile bekleyen ve başarıs�
 
 ## Günlük kullanım
 
-Saatte **+ Oyun ekle** > isimleri yeni satır veya noktalı virgülle ayır > İzledim (varsayılan) ya da Oynayıp bitirdim > Kaydet.
+Saatte **+ Oyun ekle** > isimleri virgül, yeni satır veya noktalı virgülle ayır > İzledim (varsayılan) ya da Oynayıp bitirdim > Kaydet.
 Kayıt SQLite'ta saklanır; telefon ve saat yeniden bağlandığında Google Play services Data Layer ile eşitlenir. Telefon internet erişimi kazanınca WorkManager bekleyenler için bildirim oluşturur. Bu işlem OS kısıtlamaları nedeniyle anlık olmayabilir; Şimdi eşitle düğmesi de var.
 
 Telefon uygulamasında Bekleyen > oyun > Backloggd’da ara. Açılan resmi arama sonuçlarından doğru oyunu seç. Arama için yerel yazım hatası ve kısaltma önerileri (GTA 5, RDR2, FNAF 6 vb.) sunulur; bunlar Backloggd katalogunun tamamı değildir. Belirsiz oyunlarda kullanıcı karar verir. İstersen oyun sayfasının URL'sini kopyalayıp WatchLog'a ekle veya tarayıcıdaki Paylaş > WatchLog ile eşleştir.
@@ -51,7 +63,7 @@ Yerel tekrarlar normalize edilmiş adlar ve bilinen kısaltmalarla engellenir. O
 
 ## Teknik yapı
 
-Native Kotlin, Android SDK 35, minSdk 28, SQLite, Custom Tabs, WorkManager, Google Play services Wearable Data Layer. Tek uygulama otomatik olarak saat/telefon düzenini seçer. Eşleşme seçenekleri cihazda hesaplanır. Her kaydın kalıcı kimliği, sürümü ve aktarım durumu vardır. Data Layer kalıcı DataItem'ları kullanır; cihaz değişiklikleri sürüm sırasına göre birleştirilir.
+Native Kotlin, Wear Compose, Android SDK 35, minSdk 28, SQLite, Custom Tabs, WorkManager, Google Play services Wearable Data Layer. Tek uygulama otomatik olarak saat/telefon düzenini seçer. Eşleşme seçenekleri cihazda hesaplanır. Her kaydın kalıcı kimliği, sürümü ve aktarım durumu vardır. Data Layer kalıcı DataItem'ları kullanır; cihaz değişiklikleri sürüm sırasına göre birleştirilir.
 
 ## Derleme/test
 

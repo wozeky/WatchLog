@@ -21,10 +21,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 class MainActivity : Activity() {
-    private val bg = Color.rgb(16,20,22)
-    private val surface = Color.rgb(30,40,43)
-    private val accent = Color.rgb(107,230,177)
-    private val subtle = Color.rgb(166,184,184)
+    private val bg = Color.BLACK
+    private val surface = Color.rgb(28,28,30)
+    private val accent = Color.rgb(96,165,250)
+    private val subtle = Color.rgb(166,174,192)
     private val ink = Color.rgb(237,245,244)
     private val warning = Color.rgb(255,193,123)
     private val danger = Color.rgb(255,147,148)
@@ -47,19 +47,26 @@ class MainActivity : Activity() {
             if(page == "home") home() else if(page == "list") showList(filter)
             else if(page == "detail") current?.let { detail(it) }
             else if(page == "batch") showBatch()
+            else if(page=="match" && intent?.action=="com.wozeky.watchlog.CATALOG" && root.findFocus() !is EditText)
+                current?.let { matchScreen(it,matchingBatch) }
         }
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store = Store.of(this); watch = Sync.isWatch(this)
         window.statusBarColor = bg; window.navigationBarColor = bg
-        if(Build.VERSION.SDK_INT >= 33) registerReceiver(refresh,IntentFilter("com.wozeky.watchlog.REFRESH"),Context.RECEIVER_NOT_EXPORTED)
-        else @Suppress("UnspecifiedRegisterReceiverFlag") registerReceiver(refresh,IntentFilter("com.wozeky.watchlog.REFRESH"))
+        val refreshFilter=IntentFilter("com.wozeky.watchlog.REFRESH").apply { addAction("com.wozeky.watchlog.CATALOG") }
+        if(Build.VERSION.SDK_INT >= 33) registerReceiver(refresh,refreshFilter,Context.RECEIVER_NOT_EXPORTED)
+        else @Suppress("UnspecifiedRegisterReceiverFlag") registerReceiver(refresh,refreshFilter)
         Sync.init(this)
         addText = savedInstanceState?.getString("draft") ?: ""
         selectedMode = savedInstanceState?.getString("mode")?.let { runCatching { Mode.valueOf(it) }.getOrNull() } ?: Mode.WATCHED
         restoreBatch()
         when {
+            watch && intent.getBooleanExtra("input_direct",false) -> {
+                selectedMode=intent.getStringExtra("input_mode")?.let { runCatching { Mode.valueOf(it) }.getOrNull() } ?: Mode.WATCHED
+                addScreen()
+            }
             !watch && (intent.getBooleanExtra("transfer_batch",false) || savedInstanceState?.getString("page")=="batch") -> {
                 intent.removeExtra("transfer_batch"); startBatch()
             }
@@ -143,7 +150,12 @@ class MainActivity : Activity() {
         val waiting = items.count { it.state == State.PENDING }
         val failed = items.count { it.state == State.FAILED }
         val done = items.count { it.state == State.DONE || it.state == State.ALREADY }
-        screen("home","WatchLog",if(watch) "OYUN GÜNLÜĞÜ" else "Saatinle senkronize oyun günlüğü")
+        val choices=if(watch) 0 else items.count { isPending(it) && it.slug.isBlank() && Catalog.games(this,it.query).size>1 }
+        screen("home","WatchLog",if(watch) "OYUN GÜNLÜĞÜ" else "AKTARIM MERKEZİ · 1.2")
+        if(!watch) {
+            text("$waiting bekliyor   •   $done onaylandı",18,ink,true)
+            text("$choices seçim gerekli   •   $failed hata",13,subtle)
+        }
         if(!watch && waiting+failed>0) {
             val label=if(batchIds.isNotEmpty() && batchIndex<batchIds.size) "Toplu aktarımı sürdür" else "Toplu Backloggd aktarımı"
             button("$label  •  ${waiting+failed}",true) { startBatch() }
@@ -151,10 +163,14 @@ class MainActivity : Activity() {
         button("+ Oyun ekle",watch || waiting+failed==0) { selectedMode=Mode.WATCHED; addScreen() }
         button("Bekleyen  •  $waiting") { showList("pending") }
         button("Aktarılan  •  $done") { showList("done") }
+        if(!watch && choices>0) button("Seçim gerekli  •  $choices") { showList("choice") }
         if(failed > 0) button("Başarısız  •  $failed") { showList("failed") }
         button("Tüm oyunlar  •  ${items.size}") { showList("all") }
         button(if(watch) "Telefonu eşitle" else "Şimdi eşitle") { Sync.kick(this); toast("Eşitleme kuyruğa alındı") }
-        if(!watch) button("Yedekle / geri yükle") { backupScreen() }
+        if(!watch) {
+            button("Çevrimiçi katalog · "+if(Catalog.enabled(this)) "Açık" else "Kapalı") { catalogScreen() }
+            button("Yedekle / geri yükle") { backupScreen() }
+        }
         button("Yardım") { help() }
         if(!watch && Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
             button("Bildirimleri aç") { requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS),7) }
@@ -174,7 +190,7 @@ class MainActivity : Activity() {
         return e
     }
     private fun addScreen() {
-        screen("add","Oyun ekle","Birden fazla: yeni satır veya ;")
+        screen("add","Oyun ekle","Birden fazla: virgül, yeni satır veya ;")
         val e = edit("Örn. FNAF 6",addText,true)
         e.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
@@ -207,9 +223,9 @@ class MainActivity : Activity() {
     private fun showList(f: String) {
         filter=f
         val entries=store.list().filter {
-            when(f) { "pending"->it.state==State.PENDING; "failed"->it.state==State.FAILED; "done"->it.state==State.DONE||it.state==State.ALREADY; else->true }
+            when(f) { "pending"->it.state==State.PENDING; "failed"->it.state==State.FAILED; "choice"->isPending(it) && it.slug.isBlank() && Catalog.games(this,it.query).size>1; "done"->it.state==State.DONE||it.state==State.ALREADY; else->true }
         }
-        screen("list",when(f) {"pending"->"Bekleyen";"done"->"Aktarılan";"failed"->"Başarısız";else->"Tüm oyunlar"},"${entries.size} oyun")
+        screen("list",when(f) {"pending"->"Bekleyen";"done"->"Aktarılan";"failed"->"Başarısız";"choice"->"Seçim gerekli";else->"Tüm oyunlar"},"${entries.size} oyun")
         if(entries.isEmpty()) text("Henüz kayıt yok",14,subtle)
         if(!watch && (f=="pending" || f=="failed") && entries.isNotEmpty()) button("Toplu aktarımı başlat",true) { startBatch() }
         for(e in entries) {
@@ -278,7 +294,19 @@ class MainActivity : Activity() {
     private fun matchScreen(id: String, fromBatch: Boolean=false) {
         val e=store.get(id) ?: return
         matchingBatch=fromBatch; current=id
-        screen("match","Eşleşme","Yerel öneriler · doğrula")
+        screen("match","Eşleşme","Oyun sürümünü doğrula")
+        if(!watch && Catalog.enabled(this)) {
+            val online=Catalog.games(this,e.query)
+            text("WIKIDATA / IGDB",12,accent,true)
+            if(online.isEmpty()) text(if(Catalog.fresh(this,e.query)) "Katalogda doğrudan oyun kimliği bulunamadı. Resmî aramayı kullan." else "Adaylar internet geldiğinde hazırlanacak.",13,subtle)
+            online.forEach { game ->
+                button(game.title+"\n"+game.description) { change(id,query=game.title,slug=game.slug,fromBatch=fromBatch) }
+            }
+            button("Katalog aramasını yenile") {
+                Catalog.refresh(this,e.query); toast("Arama kuyruğa alındı"); matchScreen(id,fromBatch)
+            }
+            text("YEREL ÖNERİLER",12,subtle,true)
+        } else if(!watch) button("Çevrimiçi kataloğu etkinleştir") { catalogScreen() }
         val candidates=Match.suggestions(e.query,store.list().filter { it.slug.isNotBlank() }.map { it.query })
         if(candidates.isEmpty()) text("Yerel öneri yok. Tam oyun adını yazıp Backloggd’da ara.",12,subtle)
         for(t in candidates) {
@@ -385,6 +413,7 @@ class MainActivity : Activity() {
         current=e.id
         val destination=TransferGuide.destination(e.query,e.slug)
         val known=TransferGuide.candidate(e.query)
+        val online=if(e.slug.isBlank()) Catalog.games(this,e.query) else emptyList()
         val wasOpened=openedFor==e.id
         screen("batch","Toplu aktarım","${batchIndex+1} / ${batchIds.size} · ${e.state.label}")
         text(e.title,23,ink,true)
@@ -397,8 +426,14 @@ class MainActivity : Activity() {
             it.id!=e.id && it.slug==slug && (it.state==State.DONE || it.state==State.ALREADY)
         } } == true
         if(duplicate) text("Bu bağlantı daha önce onaylanmış. Kaydını kontrol et.",14,warning,true)
-        button(if(wasOpened) "Sayfayı tekrar aç" else if(destination.slug!=null) "Oyun sayfasını aç" else "Backloggd’da ara",!wasOpened) { openBatch(e) }
-        if(destination.slug!=null) button("Başka sürüm / arama") { openBatch(e,true) }
+        if(online.isNotEmpty() && !wasOpened) {
+            text("${online.size} çevrimiçi katalog adayı hazır",13,accent,true)
+            button("Oyun sürümünü seç",true) { matchScreen(e.id,true) }
+            button("Resmî aramayı aç") { openBatch(e,true) }
+        } else {
+            button(if(wasOpened) "Sayfayı tekrar aç" else if(destination.slug!=null) "Oyun sayfasını aç" else "Backloggd’da ara",!wasOpened) { openBatch(e) }
+            if(destination.slug!=null) button("Başka sürüm / arama") { openBatch(e,true) }
+        }
         button("Eşleşmeyi düzelt") { matchScreen(e.id,true) }
         button("Oyun bağlantısı ekle") { linkDialog(e.id,fromBatch=true) }
         if(wasOpened) {
@@ -412,6 +447,9 @@ class MainActivity : Activity() {
         button("Duraklat") { home() }
     }
     private fun openBatch(e: Entry, search: Boolean=false) {
+        if(!search && e.slug.isBlank() && Catalog.games(this,e.query).isNotEmpty() && openedFor!=e.id) {
+            matchScreen(e.id,true); return
+        }
         val destination=TransferGuide.destination(e.query,e.slug,search)
         if(openBrowser(destination.url)) {
             openedFor=e.id; openedSlug=destination.slug.orEmpty(); persistBatch()
@@ -443,6 +481,19 @@ class MainActivity : Activity() {
         showBatch()
         // "Kaydettim ve sıradaki" is an explicit request to open the next official page.
         if(openNext && page=="batch") batchEntry()?.let { openBatch(it) }
+    }
+    private fun catalogScreen() {
+        screen("catalog","Çevrimiçi katalog","Wikidata / IGDB")
+        text("Oyun adlarını gerçek IGDB kimlikleriyle eşleştirir. Backloggd hesap bilgisi veya çerez kullanmaz.",15,ink)
+        text("Etkinleştirirsen bekleyen oyun adları Wikidata'nın herkese açık API'sine gönderilir. Yalnızca internet varken çalışır; sonuçlar cihazda saklanır.",13,subtle)
+        text("Adayları doğrulayıp doğru sürümü seçmen gerekir. Bu katalog Backloggd hesabına kayıt yazmaz.",13,subtle)
+        button(if(Catalog.enabled(this)) "Kataloğu kapat" else "Kataloğu etkinleştir",true) {
+            val enabled=!Catalog.enabled(this)
+            Catalog.setEnabled(this,enabled)
+            catalogScreen()
+        }
+        if(Catalog.enabled(this)) button("Bekleyenleri eşleştir") { Catalog.schedule(this); toast("Katalog kuyruğu hazır") }
+        button("Geri") { home() }
     }
     private fun backupScreen() {
         screen("backup","Yedekleme","Kayıtlarını kaybetme")

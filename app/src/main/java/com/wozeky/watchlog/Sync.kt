@@ -23,6 +23,7 @@ object Sync {
         wm.enqueueUniqueWork("outbox", ExistingWorkPolicy.APPEND_OR_REPLACE,
             OneTimeWorkRequestBuilder<OutboxWorker>().setBackoffCriteria(BackoffPolicy.EXPONENTIAL,30,TimeUnit.SECONDS).build())
         reminder(c)
+        Catalog.schedule(c)
     }
     fun reminder(c: Context) {
         if (isWatch(c)) return
@@ -45,6 +46,7 @@ object Sync {
     fun changed(c: Context) {
         c.sendBroadcast(Intent("com.wozeky.watchlog.REFRESH").setPackage(c.packageName))
         reminder(c)
+        Catalog.schedule(c)
     }
 }
 class WatchDataService : WearableListenerService() {
@@ -72,6 +74,7 @@ class OutboxWorker(context: Context, params: WorkerParameters) : Worker(context,
                 // Persisted by Data Layer; it does NOT mean it reached Backloggd.
                 store.sent(e)
             }
+            Catalog.schedule(c)
             return Result.success()
         } catch (_: Exception) {
             return Result.retry()

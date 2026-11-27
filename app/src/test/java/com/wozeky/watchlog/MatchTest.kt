@@ -16,6 +16,7 @@ class MatchTest {
         assertTrue(Match.suggestions("zzzzzzzzzzzzzzzzzz").isEmpty())
     }
     @Test fun batch() {
+        assertEquals(listOf("GTA 5","Outlast"),Match.split("GTA 5, Outlast"))
         assertEquals(listOf("GTA 5","Outlast"),Match.split("GTA 5; gta v\nOutlast\n"))
     }
     @Test fun canonicalUrls() {
