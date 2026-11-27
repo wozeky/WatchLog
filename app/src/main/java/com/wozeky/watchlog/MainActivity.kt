@@ -5,7 +5,6 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.*
 import android.content.pm.PackageManager
-import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -14,10 +13,11 @@ import android.os.Build
 import android.os.Bundle
 import android.text.InputType
 import android.view.Gravity
-import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
 import android.widget.*
+import org.json.JSONArray
+import org.json.JSONObject
 
 class MainActivity : Activity() {
     private val bg = Color.rgb(16,20,22)
@@ -125,6 +125,7 @@ class MainActivity : Activity() {
         if(failed > 0) button("Başarısız  •  $failed") { showList("failed") }
         button("Tüm oyunlar  •  ${items.size}") { showList("all") }
         button(if(watch) "Telefonu eşitle" else "Şimdi eşitle") { Sync.kick(this); toast("Eşitleme kuyruğa alındı") }
+        if(!watch) button("Yedekle / geri yükle") { backupScreen() }
         button("Yardım") { help() }
         if(!watch && Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
             button("Bildirimleri aç") { requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS),7) }
@@ -274,6 +275,61 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this).setTitle("Hangi oyunla eşleşsin?")
             .setItems(choices.map { it.title }.toTypedArray()) { _,i -> linkDialog(choices[i].id,url) }
             .setNegativeButton("Vazgeç",null).show()
+    }
+    private fun backupScreen() {
+        screen("backup","Yedekleme","Kayıtlarını kaybetme")
+        text("Güncelleme veya cihaz değişiminden önce oyunlarını bir JSON dosyasına kaydet. Şifre ve oturum bilgisi içermez.",14,subtle)
+        button("Dosyaya yedekle",true) {
+            startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE); type="application/json"
+                putExtra(Intent.EXTRA_TITLE,"WatchLog-yedek.json")
+            },70)
+        }
+        button("Yedeği geri yükle") {
+            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE); type="application/json"
+            },71)
+        }
+        button("Geri") { home() }
+    }
+    @Deprecated("Storage Access Framework")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode,resultCode,data)
+        if(resultCode!=RESULT_OK || requestCode !in 70..71) return
+        val uri=data?.data ?: return
+        // SAF reads/writes only the file selected by the user, never a hidden remote service.
+        if(requestCode==70) {
+            val result=runCatching {
+                val array=JSONArray()
+                store.list().forEach { array.put(JSONObject(it.toJson())) }
+                val bytes=JSONObject().put("version",1).put("records",array).toString(2).toByteArray(Charsets.UTF_8)
+                val stream=contentResolver.openOutputStream(uri,"wt") ?: error("Dosya açılamadı")
+                stream.use { it.write(bytes) }
+            }
+            toast(if(result.isSuccess) "Yedek kaydedildi" else "Yedek kaydedilemedi")
+        } else {
+            val result=runCatching {
+                val stream=contentResolver.openInputStream(uri) ?: error("Dosya açılamadı")
+                val bytes=stream.use { input ->
+                    val out=java.io.ByteArrayOutputStream()
+                    val buffer=ByteArray(8192)
+                    while(true) {
+                        val n=input.read(buffer)
+                        if(n<0) break
+                        require(out.size()+n<=5_000_000)
+                        out.write(buffer,0,n)
+                    }
+                    out.toByteArray()
+                }
+                val json=JSONObject(String(bytes,Charsets.UTF_8))
+                require(json.getInt("version")==1)
+                val array=json.getJSONArray("records")
+                val records=(0 until array.length()).map { Entry.parse(array.getJSONObject(it).toString()) ?: error("Geçersiz kayıt") }
+                store.restore(records)
+            }
+            if(result.isSuccess) { Sync.kick(this); toast("${result.getOrThrow()} kayıt geri yüklendi"); home() }
+            else toast("Geçersiz veya okunamayan yedek; mevcut oyunlar korundu")
+        }
     }
     private fun help() {
         screen("help","Nasıl çalışır?")

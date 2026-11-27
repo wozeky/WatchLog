@@ -95,6 +95,16 @@ class Store private constructor(context: Context) : SQLiteOpenHelper(context, "w
         else writableDatabase.update("entries",values(e),"id=?",arrayOf(e.id))
         return true
     }
+    @Synchronized fun restore(records: List<Entry>): Int {
+        val db=writableDatabase
+        db.beginTransaction()
+        var imported=0
+        try {
+            for(e in records) if(merge(e.copy(dirty=true))) imported++
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+        return imported
+    }
     @Synchronized fun sent(e: Entry) {
         val v = ContentValues().apply { put("dirty",0) }
         writableDatabase.update("entries",v,"id=? AND rev=? AND actor=?",arrayOf(e.id,e.rev.toString(),e.actor))

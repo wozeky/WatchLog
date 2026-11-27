@@ -43,6 +43,6 @@ Native Kotlin, Android SDK 35, minSdk 28, SQLite, WorkManager, Google Play servi
 
 GitHub Actions JDK 17 + Gradle 8.9 + Android SDK 35 ile birim testleri, lint, debug APK derlemesi ve imza doğrulaması çalıştırır. İmzalı APK ve SHA-256, başarılı çalıştırmanın artifact'ına ve sürümüne eklenir.
 
-İki cihazda **aynı derlemenin APK'sını** kullan (Data Layer paket/imza eşleşmesini gerektirir). CI debug anahtarları farklı derlemelerde değişebilir: gelecekteki APK güncellemesi için kalıcı bir imza anahtarı düzenlenmelidir; mevcut kayıtların kaybolmaması için uygulamayı kaldırmadan önce oyunları listele/kaydet. Kaynakta herhangi bir özel imza anahtarı bulunmaz.
+İki cihazda **aynı derlemenin APK'sını** kullan (Data Layer paket/imza eşleşmesini gerektirir). CI debug anahtarları farklı derlemelerde değişebilir: gelecekteki APK güncellemesi için kalıcı bir imza anahtarı düzenlenmelidir; mevcut kayıtların kaybolmaması için uygulamayı kaldırmadan önce telefonda **Yedekle / geri yükle** menüsüyle JSON yedeği al, aynı yeni APK'yı iki cihaza kur ve yedeği geri yükle. Kaynakta herhangi bir özel imza anahtarı bulunmaz.
 
 Fiziksel Galaxy Watch 7, Infinix GT 20 Pro ve Backloggd hesabıyla uçtan uca test yapılmamıştır; cihaz eşleştirme, klavye, ekran, WorkManager ve site kaydetme davranışı cihazda doğrulanmalıdır.
